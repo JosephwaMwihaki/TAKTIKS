@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Football Tactics Simulator</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f0f4f8;
+            color: #1a202c;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+            padding: 1rem;
+            box-sizing: border-box;
+        }
+
+        .container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            width: 100%;
+            max-width: 1200px;
+            background-color: #ffffff;
+            border-radius: 1.5rem;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+            overflow: hidden;
+            padding: 1.5rem;
+        }
+        
+        canvas {
+            background-color: #4CAF50;
+            border-radius: 0.75rem;
+            border: 2px solid #ffffff;
+        }
+
+        .pitch-container {
+            position: relative;
+            width: 100%;
+            padding-top: 60%; /* Aspect ratio of 100:60 for a football pitch */
+            max-width: 1000px;
+        }
+
+        .pitch-canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+        }
+
+        .description {
+            background-color: #e2e8f0;
+            padding: 1rem;
+            border-radius: 0.75rem;
+            text-align: center;
+            margin-top: 1rem;
+            min-height: 4rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.3s ease;
+        }
+
+        .description p {
+            margin: 0;
+            font-size: 1rem;
+            color: #2d3748;
+        }
+
+        .button-group {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 0.75rem;
+            margin-top: 1.5rem;
+        }
+        
+        .button {
+            padding: 0.75rem 1.5rem;
+            font-size: 0.875rem;
+            font-weight: 600;
+            color: #ffffff;
+            background-color: #4a5568;
+            border: none;
+            border-radius: 9999px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+        }
+        
+        .button:hover {
+            background-color: #2d3748;
+            transform: translateY(-2px);
+            box-shadow: 0 6px 12px -1px rgba(0, 0, 0, 0.15), 0 4px 6px -1px rgba(0, 0, 0, 0.08);
+        }
+
+        .title {
+            font-size: 1.5rem;
+            font-weight: 700;
+            margin-bottom: 0.5rem;
+            text-align: center;
+        }
+
+        .subtitle {
+            font-size: 1rem;
+            color: #4a5568;
+            margin-bottom: 1.5rem;
+            text-align: center;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 flex items-center justify-center p-4">
+    <div class="container">
+        <h1 class="title">Football Tactics Visualizer</h1>
+        <p class="subtitle">Animate Muranga Seal and APS Bomet's tactical plays. Here is APS Bomet's 4-3-3 lineup.</p>
+        <div class="pitch-container">
+            <canvas id="footballPitch" class="pitch-canvas"></canvas>
+        </div>
+        <div id="description" class="description">
+            <p>Select a tactical scenario to visualize it on the pitch.</p>
+        </div>
+        <div class="button-group">
+            <button id="showMidBlock" class="button">Muranga Seal: Mid-Block</button>
+            <button id="showBometAttack" class="button">Bomet: Flank Attack</button>
+            <button id="showBometPress" class="button">Bomet: Counter-Press</button>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('footballPitch');
+        const ctx = canvas.getContext('2d');
+        const descriptionEl = document.getElementById('description');
+
+        // Pitch dimensions and drawing functions
+        let pitchWidth, pitchHeight, pitchRatio, pitchPadding;
+
+        function setCanvasDimensions() {
+            const container = canvas.parentElement;
+            pitchWidth = container.clientWidth;
+            pitchHeight = container.clientHeight;
+            pitchRatio = pitchWidth / 1000;
+            pitchPadding = pitchRatio * 50;
+
+            canvas.width = pitchWidth;
+            canvas.height = pitchHeight;
+        }
+
+        function drawPitch() {
+            ctx.clearRect(0, 0, pitchWidth, pitchHeight);
+            
+            // Outer Lines
+            ctx.strokeStyle = 'white';
+            ctx.lineWidth = pitchRatio * 4;
+            ctx.strokeRect(pitchPadding, pitchPadding, pitchWidth - 2 * pitchPadding, pitchHeight - 2 * pitchPadding);
+
+            // Halfway Line
+            ctx.beginPath();
+            ctx.moveTo(pitchWidth / 2, pitchPadding);
+            ctx.lineTo(pitchWidth / 2, pitchHeight - pitchPadding);
+            ctx.stroke();
+            
+            // Center Circle
+            ctx.beginPath();
+            ctx.arc(pitchWidth / 2, pitchHeight / 2, pitchRatio * 90, 0, 2 * Math.PI);
+            ctx.stroke();
+
+            // Center Spot
+            ctx.beginPath();
+            ctx.arc(pitchWidth / 2, pitchHeight / 2, pitchRatio * 5, 0, 2 * Math.PI);
+            ctx.fillStyle = 'white';
+            ctx.fill();
+
+            // Penalty Areas
+            const penaltyBoxWidth = pitchRatio * 440;
+            const penaltyBoxHeight = pitchRatio * 165;
+            const goalAreaWidth = pitchRatio * 183;
+            const goalAreaHeight = pitchRatio * 55;
+            const goalWidth = pitchRatio * 73;
+
+            // Left Penalty Box
+            ctx.strokeRect(pitchPadding, pitchHeight / 2 - penaltyBoxHeight / 2, penaltyBoxWidth, penaltyBoxHeight);
+            // Right Penalty Box
+            ctx.strokeRect(pitchWidth - pitchPadding - penaltyBoxWidth, pitchHeight / 2 - penaltyBoxHeight / 2, penaltyBoxWidth, penaltyBoxHeight);
+            
+            // Left Goal Area
+            ctx.strokeRect(pitchPadding, pitchHeight / 2 - goalAreaHeight / 2, goalAreaWidth, goalAreaHeight);
+            // Right Goal Area
+            ctx.strokeRect(pitchWidth - pitchPadding - goalAreaWidth, pitchHeight / 2 - goalAreaHeight / 2, goalAreaWidth, goalAreaHeight);
+
+            // Left Goal
+            ctx.fillRect(pitchPadding - pitchRatio * 5, pitchHeight / 2 - goalWidth / 2, pitchRatio * 10, goalWidth);
+            // Right Goal
+            ctx.fillRect(pitchWidth - pitchPadding - pitchRatio * 5, pitchHeight / 2 - goalWidth / 2, pitchRatio * 10, goalWidth);
+
+            // Penalty spots
+            ctx.beginPath();
+            ctx.arc(pitchPadding + pitchRatio * 132, pitchHeight / 2, pitchRatio * 5, 0, 2 * Math.PI);
+            ctx.fill();
+            ctx.beginPath();
+            ctx.arc(pitchWidth - pitchPadding - pitchRatio * 132, pitchHeight / 2, pitchRatio * 5, 0, 2 * Math.PI);
+            ctx.fill();
+
+            // Corner Arcs
+            ctx.beginPath();
+            ctx.arc(pitchPadding, pitchPadding, pitchRatio * 20, 0, 0.5 * Math.PI);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(pitchWidth - pitchPadding, pitchPadding, pitchRatio * 20, 0.5 * Math.PI, 1 * Math.PI);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(pitchWidth - pitchPadding, pitchHeight - pitchPadding, pitchRatio * 20, 1 * Math.PI, 1.5 * Math.PI);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(pitchPadding, pitchHeight - pitchPadding, pitchRatio * 20, 1.5 * Math.PI, 2 * Math.PI);
+            ctx.stroke();
+        }
+
+        // Player data and initial positions
+        const teamColors = {
+            'Muranga Seal': '#EF4444', // Red
+            'APS Bomet': '#3B82F6',   // Blue
+            'Ball': '#ffffff',
+        };
+
+        const players = {
+            'Muranga Seal': [
+                { id: 'ms_gk', name: 'GK', pos: { x: 50, y: 500 }, role: 'goalkeeper' },
+                { id: 'ms_lb', name: 'LB', pos: { x: 150, y: 150 }, role: 'defender' },
+                { id: 'ms_cb1', name: 'CB', pos: { x: 100, y: 350 }, role: 'defender' },
+                { id: 'ms_cb2', name: 'CB', pos: { x: 100, y: 650 }, role: 'defender' },
+                { id: 'ms_rb', name: 'RB', pos: { x: 150, y: 850 }, role: 'defender' },
+                { id: 'ms_dm1', name: 'DM', pos: { x: 250, y: 350 }, role: 'midfielder' },
+                { id: 'ms_dm2', name: 'DM', pos: { x: 250, y: 650 }, role: 'midfielder' },
+                { id: 'ms_cm1', name: 'CM', pos: { x: 350, y: 250 }, role: 'midfielder' },
+                { id: 'ms_cm2', name: 'CM', pos: { x: 350, y: 750 }, role: 'midfielder' },
+                { id: 'ms_st1', name: 'ST', pos: { x: 450, y: 400 }, role: 'forward' },
+                { id: 'ms_st2', name: 'ST', pos: { x: 450, y: 600 }, role: 'forward' },
+            ],
+            'APS Bomet': [
+                { id: 'b_gk', name: 'Bob', pos: { x: 950, y: 500 }, role: 'goalkeeper' },
+                { id: 'b_lb', name: 'Chris', pos: { x: 850, y: 150 }, role: 'defender' },
+                { id: 'b_cb1', name: 'Evans', pos: { x: 850, y: 350 }, role: 'defender' },
+                { id: 'b_cb2', name: 'Masembe', pos: { x: 850, y: 650 }, role: 'defender' },
+                { id: 'b_rb', name: 'Masibo', pos: { x: 850, y: 850 }, role: 'defender' },
+                { id: 'b_cm1', name: 'Naibei', pos: { x: 700, y: 350 }, role: 'midfielder' },
+                { id: 'b_cm2', name: 'Y.Sven', pos: { x: 700, y: 650 }, role: 'midfielder' },
+                { id: 'b_am', name: 'H.Ochieng', pos: { x: 600, y: 500 }, role: 'midfielder' },
+                { id: 'b_lf', name: 'B.Wanyama', pos: { x: 500, y: 200 }, role: 'forward' },
+                { id: 'b_cf', name: 'E.Kipkemoi', pos: { x: 450, y: 500 }, role: 'forward' },
+                { id: 'b_rf', name: 'Mogasa', pos: { x: 500, y: 800 }, role: 'forward' },
+            ],
+        };
+
+        const ball = {
+            pos: { x: 500, y: 500 },
+            radius: 8
+        };
+
+        function drawPlayer(x, y, color, name) {
+            const playerSize = pitchRatio * 15;
+            ctx.beginPath();
+            ctx.arc(x, y, playerSize, 0, 2 * Math.PI);
+            ctx.fillStyle = color;
+            ctx.fill();
+            ctx.strokeStyle = 'white';
+            ctx.lineWidth = pitchRatio * 2;
+            ctx.stroke();
+
+            ctx.fillStyle = 'white';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.font = `${pitchRatio * 12}px Inter`;
+            ctx.fillText(name, x, y);
+        }
+
+        function drawBall(x, y) {
+            ctx.beginPath();
+            ctx.arc(x, y, ball.radius * pitchRatio, 0, 2 * Math.PI);
+            ctx.fillStyle = teamColors.Ball;
+            ctx.fill();
+            ctx.strokeStyle = '#2d3748';
+            ctx.lineWidth = pitchRatio * 1;
+            ctx.stroke();
+        }
+
+        function drawTeams() {
+            // Draw Muranga Seal (red)
+            players['Muranga Seal'].forEach(p => {
+                drawPlayer(p.pos.x * pitchRatio + pitchPadding, p.pos.y * pitchRatio + pitchPadding, teamColors['Muranga Seal'], p.name);
+            });
+            // Draw APS Bomet (blue)
+            players['APS Bomet'].forEach(p => {
+                drawPlayer(p.pos.x * pitchRatio + pitchPadding, p.pos.y * pitchRatio + pitchPadding, teamColors['APS Bomet'], p.name);
+            });
+        }
+        
+        function drawAll() {
+            drawPitch();
+            drawTeams();
+            drawBall(ball.pos.x * pitchRatio + pitchPadding, ball.pos.y * pitchRatio + pitchPadding);
+        }
+
+        // Animation and state management
+        let currentAnimation = null;
+        let animationFrameId = null;
+
+        function updateDescription(text) {
+            descriptionEl.innerHTML = `<p>${text}</p>`;
+        }
+
+        function animate(scenario) {
+            // Cancel any previous animation
+            if (animationFrameId) {
+                cancelAnimationFrame(animationFrameId);
+            }
+
+            // Reset player positions to initial state
+            players['Muranga Seal'] = players['Muranga Seal'].map(p => ({ ...p, pos: { ...p.pos } }));
+            players['APS Bomet'] = players['APS Bomet'].map(p => ({ ...p, pos: { ...p.pos } }));
+            ball.pos = { x: 500, y: 500 };
+
+            // Start the new animation loop
+            let frame = 0;
+            const maxFrames = 150;
+            const animationLoop = () => {
+                drawPitch();
+                drawTeams();
+                drawBall(ball.pos.x * pitchRatio + pitchPadding, ball.pos.y * pitchRatio + pitchPadding);
+                
+                // Execute the specific scenario's animation
+                scenario(frame);
+
+                frame++;
+                if (frame <= maxFrames) {
+                    animationFrameId = requestAnimationFrame(animationLoop);
+                }
+            };
+            animationLoop();
+        }
+
+        // Tactical scenarios based on analysis
+        function showMidBlock() {
+            updateDescription("Muranga Seal's defensive mid-block. The team drops deep, forming a compact shape to deny space and force Bomet to attack from wide areas.");
+            
+            // Define final defensive positions
+            const finalPositions = {
+                'ms_lb': { x: 180, y: 150 }, 'ms_cb1': { x: 150, y: 300 }, 'ms_cb2': { x: 150, y: 700 }, 'ms_rb': { x: 180, y: 850 },
+                'ms_dm1': { x: 250, y: 350 }, 'ms_dm2': { x: 250, y: 650 }, 'ms_cm1': { x: 320, y: 400 }, 'ms_cm2': { x: 320, y: 600 },
+                'ms_st1': { x: 400, y: 450 }, 'ms_st2': { x: 400, y: 550 },
+            };
+
+            const scenario = (frame) => {
+                const progress = frame / 150;
+                
+                // Muranga Seal players move into their defensive shape
+                for (const player of players['Muranga Seal']) {
+                    if (finalPositions[player.id]) {
+                        player.pos.x += (finalPositions[player.id].x - player.pos.x) * progress * 0.1;
+                        player.pos.y += (finalPositions[player.id].y - player.pos.y) * progress * 0.1;
+                    }
+                }
+
+                // Bomet players advance slowly with the ball
+                players['APS Bomet'].forEach(p => {
+                    if (p.role !== 'goalkeeper') {
+                         p.pos.x -= 0.5;
+                    }
+                });
+            };
+            animate(scenario);
+        }
+
+        function showBometAttack() {
+            updateDescription("APS Bomet's attacking flank play. The central midfielder releases the winger, who drives down the flank. The overlapping fullback provides a second option.");
+            
+            const attacker = players['APS Bomet'].find(p => p.id === 'b_cm1');
+            const winger = players['APS Bomet'].find(p => p.id === 'b_lf');
+            const fullback = players['APS Bomet'].find(p => p.id === 'b_lb');
+
+            // Ball starts with the central midfielder
+            ball.pos = { ...attacker.pos };
+
+            const scenario = (frame) => {
+                if (frame < 50) {
+                    // Attacker moves forward with the ball
+                    attacker.pos.x -= 1;
+                    ball.pos = { ...attacker.pos };
+                    updateDescription("Bomet's central midfielder drives forward with the ball.");
+                } else if (frame < 80) {
+                    // Pass to the winger
+                    const targetX = winger.pos.x + 50;
+                    const targetY = winger.pos.y + 50;
+                    const dx = targetX - ball.pos.x;
+                    const dy = targetY - ball.pos.y;
+                    ball.pos.x += dx / 30;
+                    ball.pos.y += dy / 30;
+                    updateDescription("A quick pass to the winger on the left flank.");
+                } else if (frame < 120) {
+                    // Winger runs with the ball, fullback overlaps
+                    winger.pos.x -= 1;
+                    winger.pos.y += 0.5;
+                    fullback.pos.x -= 1.5;
+                    fullback.pos.y -= 1;
+                    ball.pos = { ...winger.pos };
+                    updateDescription("The winger dribbles towards the box as the fullback makes an overlapping run.");
+                } else {
+                    updateDescription("The attack is in a dangerous position, forcing the defense to react to two threats.");
+                }
+            };
+            animate(scenario);
+        }
+
+        function showBometPress() {
+            updateDescription("APS Bomet's high-intensity counter-press. A Muranga Seal defender receives the ball, and Bomet's nearest attacking players immediately close him down, attempting to win the ball back in a dangerous area.");
+            
+            // Define the ball's initial position for the press
+            ball.pos = { x: 300, y: 500 };
+            const defender = players['Muranga Seal'].find(p => p.id === 'ms_cb1');
+            defender.pos = { x: 200, y: 500 };
+
+            const presser1 = players['APS Bomet'].find(p => p.id === 'b_cf');
+            const presser2 = players['APS Bomet'].find(p => p.id === 'b_am');
+
+            const scenario = (frame) => {
+                if (frame < 50) {
+                    updateDescription("Muranga Seal's defender receives a pass. This is the trigger for the counter-press.");
+                } else if (frame < 100) {
+                    // Pressing players move toward the defender and the ball
+                    const progress = (frame - 50) / 50;
+                    presser1.pos.x += (defender.pos.x - presser1.pos.x) * progress * 0.1;
+                    presser2.pos.x += (defender.pos.x - presser2.pos.x) * progress * 0.1;
+                    presser2.pos.y += (defender.pos.y - presser2.pos.y) * progress * 0.1;
+                    updateDescription("Bomet's striker and attacking midfielder close down the defender aggressively.");
+                } else {
+                    updateDescription("The Muranga Seal player is swarmed and is forced to make a rushed decision, potentially leading to a turnover.");
+                }
+            };
+            animate(scenario);
+        }
+
+        // Event listeners for buttons
+        document.getElementById('showMidBlock').addEventListener('click', showMidBlock);
+        document.getElementById('showBometAttack').addEventListener('click', showBometAttack);
+        document.getElementById('showBometPress').addEventListener('click', showBometPress);
+
+        // Initial setup on load
+        window.addEventListener('resize', () => {
+            setCanvasDimensions();
+            drawAll();
+        });
+
+        window.onload = function() {
+            setCanvasDimensions();
+            drawAll();
+        };
+
+    </script>
+</body>
+</html>
